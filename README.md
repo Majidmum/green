@@ -56,7 +56,8 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | публичный ключ (доступ ограничивает RLS) |
 | `SUPABASE_SERVICE_ROLE_KEY` | **секрет**, только сервер, обходит RLS |
 | `NEXT_PUBLIC_SITE_URL` | адрес сайта (sitemap, Open Graph, письма) |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | необязательно: уведомления о заказах |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | необязательно: уведомления о заказах (с составом заказа) |
+| `TELEGRAM_STICKER_ID` | необязательно: file_id стикера, который бот присылает перед каждым заказом |
 
 > `SUPABASE_SERVICE_ROLE_KEY` не должен иметь префикс `NEXT_PUBLIC_` и импортируется только в `lib/supabase/admin.js` (файл защищён `server-only` — сборка упадёт, если его импортировать в клиентский компонент).
 

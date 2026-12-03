@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { orderRequestSchema } from "@/lib/validations/checkout";
 import { buildOrderPayload, formatAddress, mapRpcError } from "@/lib/orders/payload";
 import { notifyTelegram } from "@/lib/notify/telegram";
+import { buildOrderMessage } from "@/lib/notify/order-message";
 
 /**
  * Оформление заказа. Выполняется на сервере:
@@ -82,13 +83,24 @@ export async function placeOrder(input) {
   }
 
   if (!data.duplicate) {
+    let text = null;
+    try {
+      const [{ data: order }, { data: items }] = await Promise.all([
+        supabase.from("orders").select("*").eq("id", data.order_id).maybeSingle(),
+        supabase.from("order_items").select("product_name,unit,quantity,unit_price,line_total").eq("order_id", data.order_id).order("created_at"),
+      ]);
+      if (order) text = buildOrderMessage(order, items ?? []);
+    } catch {
+      // сообщение соберём упрощённым
+    }
     await notifyTelegram(
-      [
-        `Новый заказ ${data.order_number}`,
-        `Сумма: ${data.total} сом.`,
-        v.delivery_type === "delivery" ? `Доставка: ${addressText}` : "Самовывоз",
-        `Клиент: ${v.customer_name}, ${v.customer_phone}`,
-      ].join("\n")
+      text ??
+        [
+          `🛒 <b>Новый заказ ${data.order_number}</b>`,
+          `💰 Сумма: ${data.total} сом.`,
+          v.delivery_type === "delivery" ? `🚚 ${addressText}` : "🏪 Самовывоз",
+          `👤 ${v.customer_name}, ${v.customer_phone}`,
+        ].join("\n")
     );
   }
 
