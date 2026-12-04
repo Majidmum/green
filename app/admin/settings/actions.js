@@ -14,7 +14,7 @@ const storeInfo = z.object({
 const slots = z.array(z.string().trim().regex(/^\d{2}:\d{2}[–-]\d{2}:\d{2}$/, "Формат интервала: 09:00–12:00")).min(1, "Добавьте хотя бы один интервал").max(12);
 const legal = z.object({ title: s(120).min(1, "Укажите заголовок"), body: s(60000) });
 
-export const LEGAL_SLUGS = ["offer", "privacy-policy", "terms", "delivery"];
+const LEGAL_SLUGS = ["offer", "privacy-policy", "terms", "delivery"];
 
 export async function saveSetting(key, value) {
   let schema;
