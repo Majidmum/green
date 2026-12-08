@@ -12,6 +12,7 @@ import { usePromo } from "@/hooks/usePromo";
 import { checkoutFormSchema } from "@/lib/validations/checkout";
 import { calcTotals } from "@/lib/utils/pricing";
 import { formatMoney, formatQty } from "@/lib/utils/format";
+import { maxBonusToSpend } from "@/lib/utils/loyalty";
 import { placeOrder } from "@/app/(store)/checkout/actions";
 import FormField from "@/components/auth/FormField";
 import PromoBox from "@/components/cart/PromoBox";
@@ -42,7 +43,7 @@ function addressLine(a) {
   return [a.street, a.house && `д. ${a.house}`, a.apartment && `кв. ${a.apartment}`].filter(Boolean).join(", ");
 }
 
-export default function CheckoutForm({ user, addresses, zones, slots, today }) {
+export default function CheckoutForm({ user, addresses, zones, slots, today, loyalty = null }) {
   const router = useRouter();
   const { hydrated, status, notes, refresh } = useCartSync();
   const items = useCart((s) => s.items);
@@ -51,6 +52,7 @@ export default function CheckoutForm({ user, addresses, zones, slots, today }) {
   const promo = usePromo(subtotal, true);
   const keyRef = useRef(null);
   const [serverError, setServerError] = useState("");
+  const [useBonus, setUseBonus] = useState(false);
 
   const {
     register,
@@ -90,6 +92,11 @@ export default function CheckoutForm({ user, addresses, zones, slots, today }) {
     zone,
     deliveryType,
   });
+  const bonusMax = loyalty?.enabled
+    ? maxBonusToSpend({ balance: loyalty.balance, subtotal: totals.subtotal, discount: totals.discount, maxPercent: loyalty.max_redeem_percent })
+    : 0;
+  const bonus = useBonus ? bonusMax : 0;
+  const payable = Math.max(Math.round((totals.total - bonus) * 100) / 100, 0);
   const usable = items.filter((i) => !i.outOfStock);
   const hasSoldOut = items.length > usable.length;
 
@@ -103,6 +110,7 @@ export default function CheckoutForm({ user, addresses, zones, slots, today }) {
       ...values,
       items: usable.map((i) => ({ product_id: i.productId, quantity: i.quantity })),
       promo_code: promo.status === "ok" ? promo.code : "",
+      use_bonus: useBonus && bonusMax > 0,
       idempotency_key: keyRef.current || getIdempotencyKey(),
     });
 
@@ -293,16 +301,26 @@ export default function CheckoutForm({ user, addresses, zones, slots, today }) {
           ))}
         </ul>
         <PromoBox promo={promo} isLoggedIn nextPath="/checkout" />
+        {loyalty?.enabled && Number(loyalty.balance) >= 1 && (
+          <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3 text-sm transition ${useBonus ? "border-brand bg-tint/60" : "border-heading/10"} ${bonusMax < 1 ? "opacity-60" : ""}`}>
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand" checked={useBonus && bonusMax > 0} disabled={bonusMax < 1} onChange={(e) => setUseBonus(e.target.checked)} />
+            <span className="min-w-0">
+              <span className="block font-semibold text-heading">Оплатить бонусами{bonusMax >= 1 ? `: −${formatMoney(bonusMax)}` : ""}</span>
+              <span className="block text-xs text-body/60">На карте {Math.floor(loyalty.balance)} бонусов. Можно списать до {loyalty.max_redeem_percent}% стоимости товаров.</span>
+            </span>
+          </label>
+        )}
         <dl className="space-y-2 border-t border-heading/10 pt-4 text-sm">
           <div className="flex justify-between"><dt className="text-body/70">Товары</dt><dd>{formatMoney(totals.subtotal)}</dd></div>
           {totals.discount > 0 && <div className="flex justify-between text-brand"><dt>Промокод</dt><dd>−{formatMoney(totals.discount)}</dd></div>}
+          {bonus > 0 && <div className="flex justify-between text-brand"><dt>Бонусы</dt><dd>−{formatMoney(bonus)}</dd></div>}
           {delivery && (
             <div className="flex justify-between">
               <dt className="text-body/70">Доставка</dt>
               <dd>{zone ? (totals.fee > 0 ? formatMoney(totals.fee) : "бесплатно") : "выберите район"}</dd>
             </div>
           )}
-          <div className="flex justify-between border-t border-heading/10 pt-3 text-lg font-bold"><dt>Итого</dt><dd>{formatMoney(totals.total)}</dd></div>
+          <div className="flex justify-between border-t border-heading/10 pt-3 text-lg font-bold"><dt>Итого</dt><dd>{formatMoney(payable)}</dd></div>
         </dl>
 
         {delivery && totals.belowMin && (

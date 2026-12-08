@@ -69,6 +69,34 @@ function Slots({ initial }) {
   );
 }
 
+function Loyalty({ initial }) {
+  const [v, setV] = useState({ enabled: true, earn_percent: 3, max_redeem_percent: 30, ...initial });
+  const { msg, pending, save } = useSaver("loyalty", () => ({
+    enabled: Boolean(v.enabled),
+    earn_percent: Number(String(v.earn_percent).replace(",", ".")),
+    max_redeem_percent: Number(String(v.max_redeem_percent).replace(",", ".")),
+  }));
+  return (
+    <Section title="Бонусная программа" hint="Бонусная карта клиента в профиле. Начисление — после статуса «Доставлен»; 1 бонус = 1 сом. Изменения действуют на новые заказы.">
+      <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
+        <input type="checkbox" className="h-4 w-4 accent-brand" checked={Boolean(v.enabled)} onChange={(e) => setV({ ...v, enabled: e.target.checked })} />
+        Программа включена
+      </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="lo-earn" className="mb-1.5 block text-sm font-medium">Начислять, % от суммы товаров</label>
+          <input id="lo-earn" inputMode="decimal" className="input" value={v.earn_percent} onChange={(e) => setV({ ...v, earn_percent: e.target.value })} />
+        </div>
+        <div>
+          <label htmlFor="lo-max" className="mb-1.5 block text-sm font-medium">Списывать не больше, % от суммы товаров</label>
+          <input id="lo-max" inputMode="decimal" className="input" value={v.max_redeem_percent} onChange={(e) => setV({ ...v, max_redeem_percent: e.target.value })} />
+        </div>
+      </div>
+      <SaveBar onSave={save} pending={pending} msg={msg} />
+    </Section>
+  );
+}
+
 function Legal({ slug, initial, label }) {
   const [v, setV] = useState({ title: initial?.title ?? label, body: initial?.body ?? "" });
   const { msg, pending, save } = useSaver(`page:${slug}`, () => v);
@@ -83,11 +111,12 @@ function Legal({ slug, initial, label }) {
   );
 }
 
-export default function SettingsEditor({ storeInfo, slots, pages }) {
+export default function SettingsEditor({ storeInfo, slots, loyalty, pages }) {
   return (
     <div className="max-w-3xl space-y-5">
       <StoreInfo initial={storeInfo} />
       <Slots initial={slots} />
+      <Loyalty initial={loyalty} />
       <Legal slug="offer" label="Публичная оферта" initial={pages.offer} />
       <Legal slug="privacy-policy" label="Политика конфиденциальности" initial={pages["privacy-policy"]} />
       <Legal slug="terms" label="Условия использования" initial={pages.terms} />

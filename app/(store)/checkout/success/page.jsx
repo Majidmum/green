@@ -22,7 +22,7 @@ export default async function OrderSuccessPage({ searchParams }) {
   const { data: order, error } = await supabase
     .from("orders")
     .select(
-      "id,order_number,total,subtotal,promo_discount,delivery_fee,delivery_type,delivery_address,delivery_date,delivery_time_slot,order_items(id,product_name,unit,quantity,line_total)"
+      "id,order_number,total,subtotal,promo_discount,bonus_spent,delivery_fee,delivery_type,delivery_address,delivery_date,delivery_time_slot,order_items(id,product_name,unit,quantity,line_total)"
     )
     .eq("id", id)
     .maybeSingle();
@@ -64,6 +64,9 @@ export default async function OrderSuccessPage({ searchParams }) {
         <dl className="space-y-1 border-t border-heading/10 pt-3">
           {Number(order.promo_discount) > 0 && (
             <div className="flex justify-between text-brand"><dt>Промокод</dt><dd>−{formatMoney(order.promo_discount)}</dd></div>
+          )}
+          {Number(order.bonus_spent) > 0 && (
+            <div className="flex justify-between text-brand"><dt>Оплачено бонусами</dt><dd>−{formatMoney(order.bonus_spent)}</dd></div>
           )}
           {order.delivery_type === "delivery" && (
             <div className="flex justify-between"><dt className="text-body/60">Доставка</dt><dd>{Number(order.delivery_fee) > 0 ? formatMoney(order.delivery_fee) : "бесплатно"}</dd></div>

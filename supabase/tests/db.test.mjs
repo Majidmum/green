@@ -155,7 +155,7 @@ ok("anon не видит заказы", await fails("select * from orders", [], 
 ok("anon не видит склад", await fails("select * from inventory", [], "permission denied"));
 ok("anon не видит профили", await fails("select * from profiles", [], "permission denied"));
 ok("anon не вызывает create_order", await fails("select create_order('{}'::jsonb)", [], "permission denied"));
-ok("anon видит публичные страницы", (await rows("select count(*)::int n from store_settings"))[0].n === 6);
+ok("anon видит публичные страницы", (await rows("select count(*)::int n from store_settings"))[0].n === 7);
 
 console.log("\n== Цены и акции ==");
 await as(A);
@@ -473,14 +473,14 @@ ok("админ грузит фото товара", (await db.query("insert into
 
 console.log("\n== Блоки сервисов главной ==");
 await sys();
-ok("стартовые блоки сервисов созданы", (await rows("select count(*)::int c from public.home_services"))[0].c === 6);
+ok("стартовые блоки сервисов созданы", (await rows("select count(*)::int c from public.home_services"))[0].c === 4);
 await as(A);
-ok("клиент видит активные блоки", (await rows("select id from public.home_services")).length === 6);
+ok("клиент видит активные блоки", (await rows("select id from public.home_services")).length === 4);
 ok("клиент НЕ меняет блоки", await fails("update public.home_services set title = 'x'", [], "row-level security") || (await db.query("update public.home_services set title = 'x'")).affectedRows === 0);
 await as(ADMIN);
 ok("админ скрывает блок", (await db.query("update public.home_services set is_active = false where sort_order = 10")).affectedRows === 1);
 await as(A);
-ok("скрытый блок не виден клиенту", (await rows("select id from public.home_services")).length === 5);
+ok("скрытый блок не виден клиенту", (await rows("select id from public.home_services")).length === 3);
 await sys();
 
 console.log("\n== Публичная статистика главной ==");
@@ -493,6 +493,74 @@ await as(A);
 }
 await sys();
 ok("у акции есть поле image_url", (await rows("select 1 from information_schema.columns where table_name='promotions' and column_name='image_url'")).length === 1);
+
+console.log("\n== Бонусная карта ==");
+const C = await uid("c@t.tj", "Саидова Мадина", "+992900000005");
+await sys();
+{
+  const acc = (await rows("select * from loyalty_accounts where user_id=$1", [C]))[0];
+  ok("карта создаётся новому клиенту автоматически", acc && /^GG\d{8}$/.test(acc.card_number) && Number(acc.balance) === 0, JSON.stringify(acc));
+  ok("у существующих клиентов тоже есть карты", (await rows("select count(*)::int n from loyalty_accounts"))[0].n >= 3);
+  ok("номера карт уникальны", (await rows("select count(distinct card_number)::int a, count(*)::int b from loyalty_accounts"))[0].a === (await rows("select count(*)::int b from loyalty_accounts"))[0].b);
+  await db.query("update loyalty_accounts set balance = 100 where user_id = $1", [C]);
+
+  const pk = (extra = {}) => JSON.stringify({
+    items: [{ product_id: apples, quantity: 2 }], delivery_type: "pickup", payment_method: "pay_on_pickup",
+    idempotency_key: `bonus-${Math.random().toString(36).slice(2)}`, ...extra });
+
+  await as(C);
+  const o = (await rows("select create_order($1::jsonb) r", [pk({ use_bonus: true })]))[0].r;
+  await sys();
+  const ord = (await rows("select subtotal, total, bonus_spent from orders where id=$1", [o.order_id]))[0];
+  const cap = Math.floor(Number(ord.subtotal) * 30 / 100);
+  ok("бонусами оплачено не больше 30% товаров (целые сомони)", Number(ord.bonus_spent) === cap && cap > 0, JSON.stringify(ord));
+  ok("итог заказа уменьшен на бонусы", Number(ord.total) === Number(ord.subtotal) - cap);
+  ok("create_order возвращает bonus_spent", Number(o.bonus_spent) === cap);
+  ok("баланс списан", Number((await rows("select balance from loyalty_accounts where user_id=$1", [C]))[0].balance) === 100 - cap);
+  ok("операция списания записана", (await rows("select amount from loyalty_transactions where user_id=$1 and kind='spend'", [C])).length === 1);
+
+  await as(C);
+  await db.query("select cancel_my_order($1)", [o.order_id]);
+  await sys();
+  ok("отмена заказа возвращает бонусы", Number((await rows("select balance from loyalty_accounts where user_id=$1", [C]))[0].balance) === 100);
+  ok("возврат записан в историю", (await rows("select 1 from loyalty_transactions where user_id=$1 and kind='refund'", [C])).length === 1);
+
+  await as(C);
+  const o2b = (await rows("select create_order($1::jsonb) r", [pk({ use_bonus: true })]))[0].r;
+  await as(ADMIN);
+  await db.query("select set_order_status($1,'confirmed')", [o2b.order_id]);
+  await db.query("select set_order_status($1,'delivered')", [o2b.order_id]);
+  await sys();
+  const d = (await rows("select subtotal, promo_discount, bonus_spent, bonus_earned from orders where id=$1", [o2b.order_id]))[0];
+  const expectEarn = Math.floor(Math.max(Number(d.subtotal) - Number(d.promo_discount) - Number(d.bonus_spent), 0) * 3) / 100;
+  ok("после доставки начислено 3% от оплаченных деньгами товаров", Number(d.bonus_earned) === expectEarn && expectEarn > 0, JSON.stringify(d));
+  ok("баланс = 100 − списано + начислено", Math.abs(Number((await rows("select balance from loyalty_accounts where user_id=$1", [C]))[0].balance) - (100 - Number(d.bonus_spent) + expectEarn)) < 0.001);
+
+  await as(ADMIN);
+  const it = (await rows("select id from order_items where order_id=$1 limit 1", [o2b.order_id]))[0].id;
+  await db.query("select return_order_items($1,$2::jsonb,true,'тест')", [o2b.order_id, JSON.stringify([{ order_item_id: it, quantity: 1 }])]);
+  await sys();
+  ok("возврат половины товаров отзывает половину начисленных бонусов", (await rows("select amount from loyalty_transactions where user_id=$1 and kind='revoke'", [C])).length === 1
+    && Math.abs(Number((await rows("select amount from loyalty_transactions where user_id=$1 and kind='revoke'", [C]))[0].amount) + Math.round(expectEarn * 50) / 100) < 0.011);
+
+  await as(C);
+  const my = (await rows("select my_loyalty() m"))[0].m;
+  ok("my_loyalty: карта, баланс, настройки и история", my.card_number === acc.card_number && my.earn_percent === 3 && my.max_redeem_percent === 30 && my.transactions.length >= 4, JSON.stringify(my).slice(0, 200));
+  ok("клиент НЕ меняет баланс напрямую", await fails("update loyalty_accounts set balance = 1000000 where user_id = $1", [C]));
+  ok("клиент НЕ создаёт операции", await fails("insert into loyalty_transactions (user_id, kind, amount, balance_after) values ($1,'earn',500,500)", [C]));
+  ok("клиент НЕ видит чужие карты", (await rows("select 1 from loyalty_accounts where user_id <> $1", [C])).length === 0);
+  ok("клиент НЕ видит чужую историю", (await rows("select 1 from loyalty_transactions where user_id <> $1", [C])).length === 0);
+  await as(null, "anon");
+  ok("anon не вызывает my_loyalty", await fails("select my_loyalty()", [], "permission denied"));
+
+  await sys();
+  await db.query("update store_settings set value = value || '{\"enabled\": false}'::jsonb where key='loyalty'");
+  await as(C);
+  const off = (await rows("select create_order($1::jsonb) r", [pk({ use_bonus: true })]))[0].r;
+  ok("при выключенной программе бонусы не списываются", Number(off.bonus_spent) === 0);
+  await sys();
+  await db.query("update store_settings set value = value || '{\"enabled\": true}'::jsonb where key='loyalty'");
+}
 
 console.log(`\n=== ИТОГО: ${pass} успешно, ${fail} ошибок ===`);
 if (fail) { console.log(failures.join("\n")); process.exit(1); }

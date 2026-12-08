@@ -10,10 +10,11 @@ export default async function SettingsPage() {
   const map = Object.fromEntries((data ?? []).map((r) => [r.key, r.value]));
   return (
     <>
-      <PageHeader title="Настройки и страницы" description="Контакты, интервалы доставки и юридические тексты. Реквизиты и условия не придуманы за вас — заполните их и согласуйте с юристом." />
+      <PageHeader title="Настройки и страницы" description="Контакты, интервалы доставки, бонусная программа и юридические тексты. Реквизиты и условия не придуманы за вас — заполните их и согласуйте с юристом." />
       <SettingsEditor
         storeInfo={map.store_info ?? {}}
         slots={Array.isArray(map.time_slots) ? map.time_slots : []}
+        loyalty={map.loyalty ?? { enabled: true, earn_percent: 3, max_redeem_percent: 30 }}
         pages={{ offer: map["page:offer"], "privacy-policy": map["page:privacy-policy"], terms: map["page:terms"], delivery: map["page:delivery"] }}
       />
     </>

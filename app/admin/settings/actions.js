@@ -12,6 +12,11 @@ const storeInfo = z.object({
   address: s(200), working_hours: s(120), city: s(60),
 });
 const slots = z.array(z.string().trim().regex(/^\d{2}:\d{2}[–-]\d{2}:\d{2}$/, "Формат интервала: 09:00–12:00")).min(1, "Добавьте хотя бы один интервал").max(12);
+const loyalty = z.object({
+  enabled: z.boolean(),
+  earn_percent: z.number().min(0, "Процент не может быть отрицательным").max(50, "Не более 50%"),
+  max_redeem_percent: z.number().min(0, "Процент не может быть отрицательным").max(100, "Не более 100%"),
+});
 const legal = z.object({ title: s(120).min(1, "Укажите заголовок"), body: s(60000) });
 
 const LEGAL_SLUGS = ["offer", "privacy-policy", "terms", "delivery"];
@@ -21,6 +26,7 @@ export async function saveSetting(key, value) {
   let publicPath = "/";
   if (key === "store_info") { schema = storeInfo; publicPath = "/contacts"; }
   else if (key === "time_slots") { schema = slots; publicPath = "/checkout"; }
+  else if (key === "loyalty") { schema = loyalty; publicPath = "/profile"; }
   else if (key.startsWith("page:") && LEGAL_SLUGS.includes(key.slice(5))) { schema = legal; publicPath = `/${key.slice(5)}`; }
   else return { ok: false, error: "Неизвестная настройка" };
 
