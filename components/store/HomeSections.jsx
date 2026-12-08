@@ -6,6 +6,8 @@ import {
 import CountUp from "@/components/animations/CountUp";
 import Reveal from "@/components/animations/Reveal";
 import HeroVisual from "@/components/animations/HeroVisual";
+import HeroWinter from "@/components/animations/HeroWinter";
+import Snowfall from "@/components/animations/Snowfall";
 import ProductCard from "@/components/store/ProductCard";
 import ProductImage from "@/components/store/ProductImage";
 import CategoryIcon from "@/components/store/CategoryIcon";
@@ -35,9 +37,13 @@ function HeroCollage() {
   );
 }
 
+// Зимний первый экран с ёлкой и снегом. Чтобы вернуть обычный (фрукты в кольце), поставьте false.
+const HERO_WINTER = true;
+
 export function Hero() {
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-tint/70 to-page">
+      {HERO_WINTER && <Snowfall />}
       <div className={`${wrap} grid items-center gap-10 py-12 lg:grid-cols-2 lg:py-20`}>
         <div>
           <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-surface px-4 py-1.5 text-sm font-medium text-brand shadow-soft">
@@ -58,8 +64,14 @@ export function Hero() {
             </Link>
           </div>
         </div>
-        <HeroVisual className="hidden sm:block" />
-        <HeroCollage />
+        {HERO_WINTER ? (
+          <HeroWinter />
+        ) : (
+          <>
+            <HeroVisual className="hidden sm:block" />
+            <HeroCollage />
+          </>
+        )}
       </div>
     </section>
   );
