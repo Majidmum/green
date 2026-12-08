@@ -126,6 +126,8 @@ const stock = async (slug) => {
   return q;
 };
 const apples = await P("yabloki-golden"), tomatoes = await P("pomidory"), strawb = await P("klubnika"), avocado = await P("avokado");
+// Скидка на первый заказ проверяется отдельным блоком в конце; в остальных тестах выключена, чтобы суммы были «чистыми»
+await db.query("update store_settings set value = value || '{\"enabled\": false}'::jsonb where key = 'first_order'");
 const zone = (await rows("select id from delivery_zones order by sort_order limit 1"))[0].id;
 
 console.log("\n== Права клиента ==");
@@ -155,7 +157,7 @@ ok("anon не видит заказы", await fails("select * from orders", [], 
 ok("anon не видит склад", await fails("select * from inventory", [], "permission denied"));
 ok("anon не видит профили", await fails("select * from profiles", [], "permission denied"));
 ok("anon не вызывает create_order", await fails("select create_order('{}'::jsonb)", [], "permission denied"));
-ok("anon видит публичные страницы", (await rows("select count(*)::int n from store_settings"))[0].n === 7);
+ok("anon видит публичные страницы", (await rows("select count(*)::int n from store_settings"))[0].n === 8);
 
 console.log("\n== Цены и акции ==");
 await as(A);
@@ -560,6 +562,68 @@ await sys();
   ok("при выключенной программе бонусы не списываются", Number(off.bonus_spent) === 0);
   await sys();
   await db.query("update store_settings set value = value || '{\"enabled\": true}'::jsonb where key='loyalty'");
+}
+
+console.log("\n== Скидка на первый заказ ==");
+const F = await uid("f@t.tj", "Новый Клиент", "+992900000006");
+await sys();
+await db.query("update store_settings set value = value || '{\"enabled\": true}'::jsonb where key = 'first_order'");
+{
+  const mkf = (extra = {}) => JSON.stringify({
+    items: [{ product_id: apples, quantity: 5 }], delivery_type: "pickup", payment_method: "pay_on_pickup",
+    idempotency_key: `first-${Math.random().toString(36).slice(2)}`, ...extra });
+  await as(F);
+  const info = (await rows("select first_order_info() i"))[0].i;
+  ok("first_order_info: акция включена, клиент подходит", info.enabled === true && info.percent === 20 && info.eligible === true, JSON.stringify(info));
+  const f1 = (await rows("select create_order($1::jsonb) r", [mkf()]))[0].r;
+  await sys();
+  const r1 = (await rows("select subtotal, promo_discount, first_order_discount, total from orders where id=$1", [f1.order_id]))[0];
+  ok("первый заказ: скидка 20% от суммы товаров", Number(r1.first_order_discount) === Math.round(Number(r1.subtotal) * 20) / 100 && Number(r1.promo_discount) === Number(r1.first_order_discount), JSON.stringify(r1));
+  ok("итог = товары − скидка", Math.abs(Number(r1.total) - (Number(r1.subtotal) - Number(r1.first_order_discount))) < 0.005);
+  await as(F);
+  ok("после заказа клиент уже не подходит", (await rows("select first_order_info() i"))[0].i.eligible === false);
+  const f2 = (await rows("select create_order($1::jsonb) r", [mkf()]))[0].r;
+  await sys();
+  ok("второй заказ без скидки", Number((await rows("select first_order_discount d from orders where id=$1", [f2.order_id]))[0].d) === 0);
+
+  // Отмена первого заказа возвращает право на скидку (второй заказ тоже отменяем)
+  await as(F);
+  await db.query("select cancel_my_order($1)", [f1.order_id]);
+  await db.query("select cancel_my_order($1)", [f2.order_id]);
+  ok("после отмены всех заказов скидка снова доступна", (await rows("select first_order_info() i"))[0].i.eligible === true);
+  const f3 = (await rows("select create_order($1::jsonb) r", [mkf()]))[0].r;
+  await sys();
+  ok("скидка выдана снова", Number((await rows("select first_order_discount d from orders where id=$1", [f3.order_id]))[0].d) > 0);
+
+  // Промокод: действует более выгодный
+  await db.query("insert into promo_codes (code, discount_type, discount_value, is_active) values ('SMALL5','percent',5,true), ('BIG50','percent',50,true)");
+  const G = await uid("g@t.tj", "Гость Первый", "+992900000007");
+  await as(G);
+  const g1 = (await rows("select create_order($1::jsonb) r", [mkf({ promo_code: "SMALL5" })]))[0].r;
+  await sys();
+  const rg = (await rows("select subtotal, first_order_discount f, promo_discount p, promo_code_id from orders where id=$1", [g1.order_id]))[0];
+  ok("промокод 5% слабее скидки 20%: применена скидка на первый заказ, промокод не потрачен",
+    Number(rg.f) === Math.round(Number(rg.subtotal) * 20) / 100 && rg.promo_code_id === null
+    && Number((await rows("select used_count u from promo_codes where code='SMALL5'"))[0].u) === 0, JSON.stringify(rg));
+  const H = await uid("h@t.tj", "Гость Второй", "+992900000008");
+  await as(H);
+  const h1 = (await rows("select create_order($1::jsonb) r", [mkf({ promo_code: "BIG50" })]))[0].r;
+  await sys();
+  const rh = (await rows("select subtotal, first_order_discount f, promo_discount p from orders where id=$1", [h1.order_id]))[0];
+  ok("промокод 50% сильнее: действует промокод, скидки не суммируются", Number(rh.f) === 0 && Number(rh.p) === Math.round(Number(rh.subtotal) * 50) / 100, JSON.stringify(rh));
+  ok("использован промокод BIG50", Number((await rows("select used_count u from promo_codes where code='BIG50'"))[0].u) === 1);
+
+  // Выключенная акция
+  await db.query("update store_settings set value = value || '{\"enabled\": false}'::jsonb where key='first_order'");
+  const I = await uid("i@t.tj", "Гость Третий", "+992900000009");
+  await as(I);
+  const i1 = (await rows("select create_order($1::jsonb) r", [mkf()]))[0].r;
+  await sys();
+  ok("при выключенной акции скидки нет", Number((await rows("select first_order_discount d from orders where id=$1", [i1.order_id]))[0].d) === 0);
+  await as(null, "anon");
+  ok("anon видит first_order_info", (await rows("select first_order_info() i"))[0].i.enabled === false);
+  await sys();
+  await db.query("update store_settings set value = value || '{\"enabled\": true}'::jsonb where key='first_order'");
 }
 
 console.log(`\n=== ИТОГО: ${pass} успешно, ${fail} ошибок ===`);

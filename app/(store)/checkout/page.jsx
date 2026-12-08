@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getDeliveryZones, getSetting } from "@/lib/data/catalog";
 import CheckoutForm from "@/components/checkout/CheckoutForm";
 import { getMyLoyalty } from "@/lib/data/loyalty";
+import { firstOrderPercent, getFirstOrderInfo } from "@/lib/data/first-order";
 
 export const metadata = { title: "Оформление заказа", robots: { index: false } };
 
@@ -13,7 +14,7 @@ export default async function CheckoutPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=/checkout");
 
-  const [{ data: profile }, { data: addresses, error }, zones, slots, loyalty] = await Promise.all([
+  const [{ data: profile }, { data: addresses, error }, zones, slots, loyalty, firstInfo] = await Promise.all([
     supabase.from("profiles").select("full_name,phone").eq("id", user.id).maybeSingle(),
     supabase
       .from("addresses")
@@ -24,6 +25,7 @@ export default async function CheckoutPage() {
     getDeliveryZones(supabase),
     getSetting(supabase, "time_slots"),
     getMyLoyalty(supabase),
+    getFirstOrderInfo(supabase),
   ]);
   if (error) throw new Error(`Supabase: ${error.message}`);
 
@@ -40,6 +42,7 @@ export default async function CheckoutPage() {
         slots={Array.isArray(slots) ? slots : []}
         today={today}
         loyalty={loyalty}
+        firstOrderPercent={firstOrderPercent(firstInfo)}
       />
     </div>
   );

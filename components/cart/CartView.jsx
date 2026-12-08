@@ -12,7 +12,7 @@ import QuantityStepper from "@/components/store/QuantityStepper";
 import PromoBox from "@/components/cart/PromoBox";
 import SyncNotes from "@/components/cart/SyncNotes";
 
-export default function CartView({ isLoggedIn }) {
+export default function CartView({ isLoggedIn, firstOrderPercent = 0 }) {
   const { hydrated, status, notes } = useCartSync();
   const items = useCart((s) => s.items);
   const subtotal = useCart(cartSubtotal);
@@ -36,7 +36,7 @@ export default function CartView({ isLoggedIn }) {
     );
   }
 
-  const totals = calcTotals({ subtotal, promoDiscount: promo.status === "ok" ? promo.discount : 0, deliveryType: "pickup" });
+  const totals = calcTotals({ subtotal, promoDiscount: promo.status === "ok" ? promo.discount : 0, firstOrderPercent, deliveryType: "pickup" });
   const hasSoldOut = items.some((i) => i.outOfStock);
 
   return (
@@ -100,7 +100,7 @@ export default function CartView({ isLoggedIn }) {
           <dl className="space-y-2 border-t border-heading/10 pt-4 text-sm">
             <div className="flex justify-between"><dt className="text-body/70">Товары</dt><dd>{formatMoney(totals.subtotal)}</dd></div>
             {totals.discount > 0 && (
-              <div className="flex justify-between text-brand"><dt>Промокод</dt><dd>−{formatMoney(totals.discount)}</dd></div>
+              <div className="flex justify-between text-brand"><dt>{totals.discountKind === "first" ? `Скидка на первый заказ −${firstOrderPercent}%` : "Промокод"}</dt><dd>−{formatMoney(totals.discount)}</dd></div>
             )}
             <div className="flex justify-between text-body/60"><dt>Доставка</dt><dd>рассчитывается при оформлении</dd></div>
             <div className="flex justify-between border-t border-heading/10 pt-3 text-lg font-bold">

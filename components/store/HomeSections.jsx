@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import {
-  ArrowRight, Banknote, Clock, Grid2x2, Leaf, Mail, MapPin, MessageCircle, Phone, ShieldCheck, ShoppingBasket, Smile, Sparkles, Truck,
+  ArrowRight, Banknote, Clock, Gift, Grid2x2, Leaf, Mail, MapPin, MessageCircle, Phone, ShieldCheck, ShoppingBasket, Smile, Sparkles, Truck,
 } from "lucide-react";
 import CountUp from "@/components/animations/CountUp";
 import Reveal from "@/components/animations/Reveal";
@@ -40,7 +40,7 @@ function HeroCollage() {
 // Зимний первый экран с ёлкой и снегом. Чтобы вернуть обычный (фрукты в кольце), поставьте false.
 const HERO_WINTER = true;
 
-export function Hero() {
+export function Hero({ firstOrderPercent = 0 }) {
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-tint/70 to-page">
       {HERO_WINTER && <Snowfall />}
@@ -63,6 +63,11 @@ export function Hero() {
               Акции и скидки
             </Link>
           </div>
+          {firstOrderPercent > 0 && (
+            <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-soft">
+              <Gift size={16} /> −{firstOrderPercent}% на первый заказ
+            </p>
+          )}
         </div>
         {HERO_WINTER ? (
           <HeroWinter />

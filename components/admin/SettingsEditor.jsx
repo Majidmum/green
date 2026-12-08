@@ -69,6 +69,27 @@ function Slots({ initial }) {
   );
 }
 
+function FirstOrder({ initial }) {
+  const [v, setV] = useState({ enabled: true, percent: 20, ...initial });
+  const { msg, pending, save } = useSaver("first_order", () => ({
+    enabled: Boolean(v.enabled),
+    percent: Number(String(v.percent).replace(",", ".")),
+  }));
+  return (
+    <Section title="Скидка на первый заказ" hint="Новый клиент получает скидку на первый заказ: % от суммы товаров (без доставки). С промокодом не суммируется — действует более выгодная. Если первый заказ отменён, скидка снова доступна.">
+      <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
+        <input type="checkbox" className="h-4 w-4 accent-brand" checked={Boolean(v.enabled)} onChange={(e) => setV({ ...v, enabled: e.target.checked })} />
+        Акция включена
+      </label>
+      <div className="max-w-xs">
+        <label htmlFor="fo-percent" className="mb-1.5 block text-sm font-medium">Скидка, %</label>
+        <input id="fo-percent" inputMode="decimal" className="input" value={v.percent} onChange={(e) => setV({ ...v, percent: e.target.value })} />
+      </div>
+      <SaveBar onSave={save} pending={pending} msg={msg} />
+    </Section>
+  );
+}
+
 function Loyalty({ initial }) {
   const [v, setV] = useState({ enabled: true, earn_percent: 3, max_redeem_percent: 30, ...initial });
   const { msg, pending, save } = useSaver("loyalty", () => ({
@@ -111,11 +132,12 @@ function Legal({ slug, initial, label }) {
   );
 }
 
-export default function SettingsEditor({ storeInfo, slots, loyalty, pages }) {
+export default function SettingsEditor({ storeInfo, slots, firstOrder, loyalty, pages }) {
   return (
     <div className="max-w-3xl space-y-5">
       <StoreInfo initial={storeInfo} />
       <Slots initial={slots} />
+      <FirstOrder initial={firstOrder} />
       <Loyalty initial={loyalty} />
       <Legal slug="offer" label="Публичная оферта" initial={pages.offer} />
       <Legal slug="privacy-policy" label="Политика конфиденциальности" initial={pages["privacy-policy"]} />

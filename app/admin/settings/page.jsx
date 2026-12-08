@@ -14,6 +14,7 @@ export default async function SettingsPage() {
       <SettingsEditor
         storeInfo={map.store_info ?? {}}
         slots={Array.isArray(map.time_slots) ? map.time_slots : []}
+        firstOrder={map.first_order ?? { enabled: true, percent: 20 }}
         loyalty={map.loyalty ?? { enabled: true, earn_percent: 3, max_redeem_percent: 30 }}
         pages={{ offer: map["page:offer"], "privacy-policy": map["page:privacy-policy"], terms: map["page:terms"], delivery: map["page:delivery"] }}
       />

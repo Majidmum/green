@@ -49,7 +49,8 @@ export default async function PrintOrder({ params }) {
       </table>
       <div className="mt-4 ml-auto w-64 space-y-1">
         <div className="flex justify-between"><span>Товары</span><span>{formatMoney(o.subtotal)}</span></div>
-        {Number(o.promo_discount) > 0 && <div className="flex justify-between"><span>Промокод</span><span>−{formatMoney(o.promo_discount)}</span></div>}
+        {Number(o.first_order_discount) > 0 && <div className="flex justify-between"><span>Скидка на первый заказ</span><span>−{formatMoney(o.first_order_discount)}</span></div>}
+        {Number(o.promo_discount) - Number(o.first_order_discount) > 0 && <div className="flex justify-between"><span>Промокод</span><span>−{formatMoney(Number(o.promo_discount) - Number(o.first_order_discount))}</span></div>}
         {Number(o.bonus_spent) > 0 && <div className="flex justify-between"><span>Оплачено бонусами</span><span>−{formatMoney(o.bonus_spent)}</span></div>}
         {o.delivery_type === "delivery" && <div className="flex justify-between"><span>Доставка</span><span>{formatMoney(o.delivery_fee)}</span></div>}
         <div className="flex justify-between border-t border-black pt-1 text-base font-bold"><span>К оплате</span><span>{formatMoney(o.total)}</span></div>

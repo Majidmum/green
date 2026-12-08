@@ -75,7 +75,8 @@ export default async function OrderPage({ params }) {
         </ul>
         <dl className="mt-3 space-y-1 border-t border-heading/10 pt-3">
           <div className="flex justify-between"><dt className="text-body/60">Товары</dt><dd>{formatMoney(o.subtotal)}</dd></div>
-          {Number(o.promo_discount) > 0 && <div className="flex justify-between text-brand"><dt>Промокод</dt><dd>−{formatMoney(o.promo_discount)}</dd></div>}
+          {Number(o.first_order_discount) > 0 && <div className="flex justify-between text-brand"><dt>Скидка на первый заказ</dt><dd>−{formatMoney(o.first_order_discount)}</dd></div>}
+          {Number(o.promo_discount) - Number(o.first_order_discount) > 0 && <div className="flex justify-between text-brand"><dt>Промокод</dt><dd>−{formatMoney(Number(o.promo_discount) - Number(o.first_order_discount))}</dd></div>}
           {Number(o.bonus_spent) > 0 && <div className="flex justify-between text-brand"><dt>Оплачено бонусами</dt><dd>−{formatMoney(o.bonus_spent)}</dd></div>}
           {o.delivery_type === "delivery" && <div className="flex justify-between"><dt className="text-body/60">Доставка</dt><dd>{Number(o.delivery_fee) > 0 ? formatMoney(o.delivery_fee) : "бесплатно"}</dd></div>}
           {returned > 0 && <div className="flex justify-between text-rose-600"><dt>Возврат</dt><dd>−{formatMoney(returned)}</dd></div>}

@@ -75,7 +75,8 @@ export default async function OrderDetail({ supabase, id, base, canEdit }) {
             </div>
             <dl className="mt-3 space-y-0.5 border-t border-heading/10 pt-3 text-sm">
               <Row k="Товары">{formatMoney(o.subtotal)}</Row>
-              {Number(o.promo_discount) > 0 && <Row k="Промокод">−{formatMoney(o.promo_discount)}</Row>}
+              {Number(o.first_order_discount) > 0 && <Row k="Скидка на первый заказ">−{formatMoney(o.first_order_discount)}</Row>}
+              {Number(o.promo_discount) - Number(o.first_order_discount) > 0 && <Row k="Промокод">−{formatMoney(Number(o.promo_discount) - Number(o.first_order_discount))}</Row>}
               {Number(o.bonus_spent) > 0 && <Row k="Оплачено бонусами">−{formatMoney(o.bonus_spent)}</Row>}
               {o.delivery_type === "delivery" && <Row k="Доставка">{formatMoney(o.delivery_fee)}</Row>}
               {refunded > 0 && <Row k="Возвраты">−{formatMoney(refunded)}</Row>}

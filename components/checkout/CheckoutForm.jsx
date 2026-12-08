@@ -43,7 +43,7 @@ function addressLine(a) {
   return [a.street, a.house && `д. ${a.house}`, a.apartment && `кв. ${a.apartment}`].filter(Boolean).join(", ");
 }
 
-export default function CheckoutForm({ user, addresses, zones, slots, today, loyalty = null }) {
+export default function CheckoutForm({ user, addresses, zones, slots, today, loyalty = null, firstOrderPercent = 0 }) {
   const router = useRouter();
   const { hydrated, status, notes, refresh } = useCartSync();
   const items = useCart((s) => s.items);
@@ -89,6 +89,7 @@ export default function CheckoutForm({ user, addresses, zones, slots, today, loy
   const totals = calcTotals({
     subtotal,
     promoDiscount: promo.status === "ok" ? promo.discount : 0,
+    firstOrderPercent,
     zone,
     deliveryType,
   });
@@ -312,7 +313,7 @@ export default function CheckoutForm({ user, addresses, zones, slots, today, loy
         )}
         <dl className="space-y-2 border-t border-heading/10 pt-4 text-sm">
           <div className="flex justify-between"><dt className="text-body/70">Товары</dt><dd>{formatMoney(totals.subtotal)}</dd></div>
-          {totals.discount > 0 && <div className="flex justify-between text-brand"><dt>Промокод</dt><dd>−{formatMoney(totals.discount)}</dd></div>}
+          {totals.discount > 0 && <div className="flex justify-between text-brand"><dt>{totals.discountKind === "first" ? `Скидка на первый заказ −${firstOrderPercent}%` : "Промокод"}</dt><dd>−{formatMoney(totals.discount)}</dd></div>}
           {bonus > 0 && <div className="flex justify-between text-brand"><dt>Бонусы</dt><dd>−{formatMoney(bonus)}</dd></div>}
           {delivery && (
             <div className="flex justify-between">
