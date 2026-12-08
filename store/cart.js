@@ -11,6 +11,7 @@ export const useCart = create(
     (set, get) => ({
       items: [],
       promoCode: "",
+      ownerId: null, // чья это корзина: null — гостя, иначе id вошедшего клиента
 
       /** Добавляет товар. Возвращает { ok, quantity, capped } для обратной связи в UI. */
       add(product, qty) {
@@ -62,6 +63,11 @@ export const useCart = create(
         set({ items: [], promoCode: "" });
       },
 
+      /** Полный сброс при выходе из аккаунта или смене пользователя. */
+      reset() {
+        set({ items: [], promoCode: "", ownerId: null });
+      },
+
       setPromo(code) {
         set({ promoCode: String(code ?? "").trim().toUpperCase().slice(0, 40) });
       },
@@ -107,9 +113,9 @@ export const useCart = create(
     }),
     {
       name: "gg-cart",
-      version: 2,
-      partialize: (s) => ({ items: s.items, promoCode: s.promoCode }),
-      migrate: (state) => ({ items: state?.items ?? [], promoCode: state?.promoCode ?? "" }),
+      version: 3,
+      partialize: (s) => ({ items: s.items, promoCode: s.promoCode, ownerId: s.ownerId }),
+      migrate: (state) => ({ items: state?.items ?? [], promoCode: state?.promoCode ?? "", ownerId: state?.ownerId ?? null }),
     }
   )
 );

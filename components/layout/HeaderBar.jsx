@@ -3,7 +3,7 @@
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Logo from "@/components/layout/Logo";
 import { Heart, LogOut, Menu, Package, Search, ShoppingBasket, User, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -26,6 +26,8 @@ export default function HeaderBar({ account }) {
   const [userOpen, setUserOpen] = useState(false);
   const [q, setQ] = useState("");
   const userRef = useRef(null);
+  const pathname = usePathname() || "/";
+  const loginHref = /^\/(login|register|forgot-password|reset-password)/.test(pathname) || pathname === "/" ? "/login" : `/login?next=${encodeURIComponent(pathname)}`;
 
   useEffect(() => {
     function onClick(e) {
@@ -51,6 +53,7 @@ export default function HeaderBar({ account }) {
 
   async function signOut() {
     await createClient().auth.signOut();
+    useCart.getState().reset();
     setUserOpen(false);
     router.push("/");
     router.refresh();
@@ -133,7 +136,7 @@ export default function HeaderBar({ account }) {
               )}
             </div>
           ) : (
-            <Link href="/login" className="btn-primary ml-0.5 !px-4 !py-2.5 sm:ml-1 sm:!px-5">Войти</Link>
+            <Link href={loginHref} className="btn-primary ml-0.5 !px-4 !py-2.5 sm:ml-1 sm:!px-5">Войти</Link>
           )}
         </div>
       </div>

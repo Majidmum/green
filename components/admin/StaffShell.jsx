@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Bell, LogOut, Menu, Store, X } from "lucide-react";
 import ResponsiveTables from "@/components/admin/ResponsiveTables";
 import Logo from "@/components/layout/Logo";
+import { useCart } from "@/store/cart";
 import { createClient } from "@/lib/supabase/client";
 import { ADMIN_NAV, MANAGER_NAV } from "@/lib/admin/nav";
 
@@ -77,7 +78,7 @@ export default function StaffShell({ title, navKey, userName, roleLabel, unread 
             </Link>
           )}
           <Link href="/" className="rounded-full p-2 hover:bg-tint" aria-label="На сайт"><Store size={20} /></Link>
-          <button className="rounded-full p-2 text-rose-600 hover:bg-rose-50" aria-label="Выйти" onClick={async () => { await createClient().auth.signOut(); router.replace("/"); router.refresh(); }}><LogOut size={20} /></button>
+          <button className="rounded-full p-2 text-rose-600 hover:bg-rose-50" aria-label="Выйти" onClick={async () => { await createClient().auth.signOut(); useCart.getState().reset(); router.replace("/"); router.refresh(); }}><LogOut size={20} /></button>
         </header>
         <main className="min-w-0 p-4 sm:p-6"><ResponsiveTables />{children}</main>
       </div>

@@ -1,5 +1,6 @@
 import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
+import AuthSync from "@/components/layout/AuthSync";
 
 const inter = Inter({
   subsets: ["latin", "cyrillic"],
@@ -49,7 +50,10 @@ export default function RootLayout({ children }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="font-sans antialiased">{children}</body>
+      <body className="font-sans antialiased">
+        <AuthSync />
+        {children}
+      </body>
     </html>
   );
 }
