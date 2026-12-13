@@ -21,6 +21,11 @@ const firstOrder = z.object({
   enabled: z.boolean(),
   percent: z.number().min(0, "Процент не может быть отрицательным").max(90, "Не более 90%"),
 });
+const printForm = z.object({
+  legal_name: s(160), tax_id: s(40), bank: s(160), account: s(60), address: s(250),
+  director: s(100), accountant: s(100), footer: s(300), copies_note: s(200),
+  show_signatures: z.boolean(),
+});
 const legal = z.object({ title: s(120).min(1, "Укажите заголовок"), body: s(60000) });
 
 const LEGAL_SLUGS = ["offer", "privacy-policy", "terms", "delivery"];
@@ -31,6 +36,7 @@ export async function saveSetting(key, value) {
   if (key === "store_info") { schema = storeInfo; publicPath = "/contacts"; }
   else if (key === "time_slots") { schema = slots; publicPath = "/checkout"; }
   else if (key === "first_order") { schema = firstOrder; publicPath = "/"; }
+  else if (key === "print_form") { schema = printForm; publicPath = "/admin/settings"; }
   else if (key === "loyalty") { schema = loyalty; publicPath = "/profile"; }
   else if (key.startsWith("page:") && LEGAL_SLUGS.includes(key.slice(5))) { schema = legal; publicPath = `/${key.slice(5)}`; }
   else return { ok: false, error: "Неизвестная настройка" };
@@ -40,7 +46,7 @@ export async function saveSetting(key, value) {
 
   const { supabase, user } = await adminOnly();
   const { error } = await supabase.from("store_settings").upsert(
-    { key, value: parsed.data, is_public: true, updated_by: user.id },
+    { key, value: parsed.data, is_public: key !== "print_form", updated_by: user.id },
     { onConflict: "key" }
   );
   if (error) return { ok: false, error: dbError(error) };

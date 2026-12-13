@@ -50,6 +50,29 @@ function StoreInfo({ initial }) {
   );
 }
 
+const PF = [["legal_name", "Юридическое название"], ["tax_id", "ИНН"], ["bank", "Банк"], ["account", "Расчётный счёт"], ["address", "Юридический адрес"], ["director", "Руководитель (ФИО)"], ["accountant", "Бухгалтер / кладовщик (ФИО)"]];
+
+function PrintForm({ initial }) {
+  const [v, setV] = useState({ legal_name: "", tax_id: "", bank: "", account: "", address: "", director: "", accountant: "", footer: "", copies_note: "", show_signatures: true, ...initial });
+  const { msg, pending, save } = useSaver("print_form", () => ({ ...v, show_signatures: Boolean(v.show_signatures) }));
+  return (
+    <Section title="Печатная форма накладной" hint="Реквизиты и подписи на товарной накладной (отгрузки B2B) и накладной заказа. Не публикуются на сайте — видны только сотрудникам.">
+      <div className="grid gap-4 sm:grid-cols-2">
+        {PF.map(([k, l]) => (
+          <div key={k}><label htmlFor={`pf-${k}`} className="mb-1.5 block text-sm font-medium">{l}</label><input id={`pf-${k}`} className="input" value={v[k] ?? ""} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></div>
+        ))}
+      </div>
+      <div><label htmlFor="pf-footer" className="mb-1.5 block text-sm font-medium">Текст под таблицей</label><textarea id="pf-footer" rows={2} className="input" value={v.footer ?? ""} onChange={(e) => setV({ ...v, footer: e.target.value })} /></div>
+      <div><label htmlFor="pf-copies" className="mb-1.5 block text-sm font-medium">Примечание внизу (например, «Накладная составлена в 2 экземплярах»)</label><input id="pf-copies" className="input" value={v.copies_note ?? ""} onChange={(e) => setV({ ...v, copies_note: e.target.value })} /></div>
+      <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
+        <input type="checkbox" className="h-4 w-4 accent-brand" checked={Boolean(v.show_signatures)} onChange={(e) => setV({ ...v, show_signatures: e.target.checked })} />
+        Показывать блок подписей и места для печати
+      </label>
+      <SaveBar onSave={save} pending={pending} msg={msg} />
+    </Section>
+  );
+}
+
 function Slots({ initial }) {
   const [list, setList] = useState(initial.length ? initial : ["09:00–12:00"]);
   const { msg, pending, save } = useSaver("time_slots", () => list.map((x) => x.trim()).filter(Boolean));
@@ -132,10 +155,11 @@ function Legal({ slug, initial, label }) {
   );
 }
 
-export default function SettingsEditor({ storeInfo, slots, firstOrder, loyalty, pages }) {
+export default function SettingsEditor({ storeInfo, printForm, slots, firstOrder, loyalty, pages }) {
   return (
     <div className="max-w-3xl space-y-5">
       <StoreInfo initial={storeInfo} />
+      <PrintForm initial={printForm ?? {}} />
       <Slots initial={slots} />
       <FirstOrder initial={firstOrder} />
       <Loyalty initial={loyalty} />

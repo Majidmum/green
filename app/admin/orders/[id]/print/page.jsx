@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import PrintButton from "@/components/admin/PrintButton";
+import PrintSignatures from "@/components/admin/PrintSignatures";
+import { getPrintForm } from "@/lib/print/form";
 import { formatDate, formatMoney, formatQty } from "@/lib/utils/format";
 
 export const metadata = { title: "Накладная" };
@@ -9,8 +11,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default async function PrintOrder({ params }) {
   if (!UUID.test(params.id)) notFound();
   const supabase = createClient();
-  const [{ data: o, error }, { data: info }] = await Promise.all([
+  const [{ data: o, error }, { form }, { data: info }] = await Promise.all([
     supabase.from("orders").select("*,order_items(id,product_name,unit,quantity,unit_price,line_total)").eq("id", params.id).maybeSingle(),
+    getPrintForm(supabase),
     supabase.from("store_settings").select("value").eq("key", "store_info").maybeSingle(),
   ]);
   if (error) throw new Error(`Supabase: ${error.message}`);
@@ -25,9 +28,10 @@ export default async function PrintOrder({ params }) {
           <p>от {formatDate(o.created_at)}</p>
         </div>
         <div className="text-right">
-          <p className="font-bold">{store.name ?? "Green Garden"}</p>
+          <p className="font-bold">{form.legal_name || store.name || "Green Garden"}</p>
+          {form.tax_id && <p>ИНН {form.tax_id}</p>}
           {store.phone && <p>{store.phone}</p>}
-          {store.address && <p>{store.address}</p>}
+          {(form.address || store.address) && <p>{form.address || store.address}</p>}
         </div>
       </div>
       <div className="mb-5 grid grid-cols-2 gap-4">
@@ -56,6 +60,7 @@ export default async function PrintOrder({ params }) {
         <div className="flex justify-between border-t border-black pt-1 text-base font-bold"><span>К оплате</span><span>{formatMoney(o.total)}</span></div>
         <p className="text-xs">Оплата: {o.payment_method === "cash_on_delivery" ? "наличными при доставке" : "при самовывозе"}</p>
       </div>
+      <PrintSignatures form={form} left="Продавец" />
       <div className="mt-8 flex gap-3"><PrintButton label="Распечатать" /></div>
     </div>
   );
