@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { profileSchema, addressSchema, reviewSchema } from "@/lib/validations/account";
+import { normalizeTjPhone } from "@/lib/utils/phone";
 
 const GENERIC = "Не удалось сохранить. Попробуйте ещё раз.";
 
@@ -30,9 +31,11 @@ export async function updateProfile(input) {
   if (!parsed.success) return { ok: false, error: firstIssue(parsed) };
   const a = await authed();
   if (a.error) return { ok: false, error: a.error };
+  // Номер, с которым клиент входит по SMS, меняться не должен (сверяем на сервере, а не по данным формы)
+  const loginPhone = a.user.phone ? normalizeTjPhone(a.user.phone) : null;
   const { error } = await a.supabase
     .from("profiles")
-    .update({ full_name: parsed.data.full_name, phone: parsed.data.phone })
+    .update({ full_name: parsed.data.full_name, phone: loginPhone ?? (parsed.data.phone || null) })
     .eq("id", a.user.id);
   if (error) return { ok: false, error: GENERIC };
   revalidatePath("/profile");

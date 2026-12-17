@@ -686,5 +686,100 @@ console.log("\n== Смена цены → новые заказы идут по 
   await sys();
 }
 
+// ============================================================================
+console.log("\n== Регистрация по телефону (SMS-код) и вход через Google / Facebook ==");
+{
+  await sys();
+  const notifCount = async () => Number((await rows("select count(*)::int n from notifications where type='new_user'"))[0].n);
+  const profilesCount = async () => Number((await rows("select count(*)::int n from profiles"))[0].n);
+  const base = await profilesCount(), baseN = await notifCount();
+
+  // 1. Запрос кода: Supabase создаёт пользователя без подтверждённого номера
+  const ph = (await rows(
+    "insert into auth.users (phone, raw_user_meta_data) values ('992921234567', $1::jsonb) returning id",
+    [JSON.stringify({ full_name: "Фарҳод Рахимов", role: "admin" })]))[0].id;
+  ok("номер не подтверждён: профиль не создаётся", await profilesCount() === base);
+  ok("номер не подтверждён: уведомление «Новая регистрация» не создаётся", await notifCount() === baseN);
+
+  // 2. Повторный запрос кода и обновление других полей не создают профиль
+  await db.query("update auth.users set raw_user_meta_data = raw_user_meta_data where id=$1", [ph]);
+  ok("обновление без подтверждения профиль не создаёт", await profilesCount() === base);
+
+  // 3. Подтверждение номера кодом из SMS
+  await db.query("update auth.users set phone_confirmed_at = now() where id=$1", [ph]);
+  const prof = (await rows("select full_name, phone, email, role, is_active from profiles where id=$1", [ph]))[0];
+  ok("после подтверждения создаётся профиль клиента", !!prof && prof.role === "customer" && prof.is_active === true, JSON.stringify(prof));
+  ok("телефон профиля в формате +992…", prof?.phone === "+992921234567", prof?.phone);
+  ok("имя берётся из регистрации", prof?.full_name === "Фарҳод Рахимов", prof?.full_name);
+  ok("у клиента по телефону нет почты", prof?.email === null);
+  ok("роль из метаданных игнорируется и здесь", prof?.role === "customer");
+  ok("уведомление о регистрации создаётся (по числу админов и руководителей)", await notifCount() > baseN);
+  const nAfter = await notifCount();
+  const notifBody = (await rows("select body from notifications where type='new_user' order by created_at desc limit 1"))[0]?.body;
+  ok("в уведомлении — имя клиента", notifBody === "Фарҳод Рахимов", notifBody);
+
+  // 4. Повторная проверка кода (вход в следующий раз) не дублирует профиль и уведомление
+  await db.query("update auth.users set phone_confirmed_at = now() + interval '1 day' where id=$1", [ph]);
+  ok("повторное подтверждение: профиль не дублируется", await profilesCount() === base + 1);
+  ok("повторное подтверждение: нет второго уведомления", await notifCount() === nAfter);
+
+  // 5. Данные, которые клиент уже успел поменять, не затираются повторным подтверждением
+  await db.query("update profiles set full_name='Фарход Р.' where id=$1", [ph]);
+  await db.query("update auth.users set phone_confirmed_at = null where id=$1", [ph]);
+  await db.query("update auth.users set phone_confirmed_at = now() where id=$1", [ph]);
+  ok("профиль с правками клиента не перезаписывается", (await rows("select full_name from profiles where id=$1", [ph]))[0].full_name === "Фарход Р.");
+
+  // 6. Номер, который никто не подтвердил, профиля не получает (чужой или опечатка)
+  await db.query("insert into auth.users (phone, raw_user_meta_data) values ('992900009999', '{}'::jsonb)");
+  ok("неподтверждённый номер не попадает в список клиентов",
+    (await rows("select count(*)::int n from profiles where phone='+992900009999'"))[0].n === 0);
+
+  // 7. Google / Facebook: пользователь приходит с почтой и именем в метаданных (поле name)
+  const g = (await rows(
+    "insert into auth.users (email, raw_user_meta_data) values ('guser@gmail.com', $1::jsonb) returning id",
+    [JSON.stringify({ name: "Google Пользователь", picture: "https://example.com/a.png", role: "admin" })]))[0].id;
+  const gp = (await rows("select full_name, phone, email, role from profiles where id=$1", [g]))[0];
+  ok("Google/Facebook: профиль создаётся сразу при входе", !!gp);
+  ok("Google/Facebook: имя берётся из поля name", gp?.full_name === "Google Пользователь", gp?.full_name);
+  ok("Google/Facebook: почта сохраняется, телефона нет", gp?.email === "guser@gmail.com" && gp?.phone === null);
+  ok("Google/Facebook: роль customer", gp?.role === "customer");
+  ok("Google/Facebook: уведомление о регистрации создано", await notifCount() > nAfter);
+
+  // 8. Facebook-аккаунт без почты (регистрация по телефону на стороне Facebook)
+  const f = (await rows(
+    "insert into auth.users (email, raw_user_meta_data) values (null, $1::jsonb) returning id",
+    [JSON.stringify({ full_name: "Без Почты" })]))[0].id;
+  const fp = (await rows("select full_name, email from profiles where id=$1", [f]))[0];
+  ok("вход без почты: профиль создаётся, email пустой", fp?.full_name === "Без Почты" && fp?.email === null);
+
+  // 9. Номер, подтверждённый сразу при создании (например, создан администратором)
+  const pre = (await rows(
+    "insert into auth.users (phone, phone_confirmed_at, raw_user_meta_data) values ('992927654321', now(), $1::jsonb) returning id",
+    [JSON.stringify({ full_name: "Сразу Подтверждён" })]))[0].id;
+  const pp = (await rows("select phone, full_name from profiles where id=$1", [pre]))[0];
+  ok("подтверждённый номер при создании: профиль появляется сразу", pp?.phone === "+992927654321" && pp?.full_name === "Сразу Подтверждён", JSON.stringify(pp));
+
+  // 10. Регистрация по почте работает как раньше, телефон из формы сохраняется
+  const em = (await rows(
+    "insert into auth.users (email, raw_user_meta_data) values ('old@t.tj', $1::jsonb) returning id",
+    [JSON.stringify({ full_name: "Старый Клиент", phone: "+992900000099" })]))[0].id;
+  const ep = (await rows("select full_name, phone, email from profiles where id=$1", [em]))[0];
+  ok("регистрация по почте: профиль, имя и телефон из формы сохраняются",
+    ep?.full_name === "Старый Клиент" && ep?.phone === "+992900000099" && ep?.email === "old@t.tj", JSON.stringify(ep));
+
+  // 11. Слишком длинное имя из метаданных обрезается
+  const long = (await rows(
+    "insert into auth.users (email, raw_user_meta_data) values ('long@t.tj', $1::jsonb) returning id",
+    [JSON.stringify({ full_name: "Я".repeat(500) })]))[0].id;
+  ok("слишком длинное имя обрезается до 100 символов",
+    (await rows("select length(full_name)::int n from profiles where id=$1", [long]))[0].n === 100);
+
+  // 12. Клиент видит только свой профиль, чужой номер недоступен
+  await as(ph);
+  ok("клиент по телефону видит только свой профиль", (await rows("select count(*)::int n from profiles"))[0].n === 1);
+  ok("клиент по телефону не может повысить себе роль", await fails("update profiles set role='admin' where id=$1", [ph], "permission denied"));
+  await sys();
+}
+
 console.log(`\n=== ИТОГО: ${pass} успешно, ${fail} ошибок ===`);
 if (fail) { console.log(failures.join("\n")); process.exit(1); }

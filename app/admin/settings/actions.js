@@ -2,7 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
 import { adminOnly, dbError } from "@/lib/admin/guard";
+import { sendSms } from "@/lib/sms";
+import { explainSmsError } from "@/lib/sms/error";
+import { normalizeTjPhone } from "@/lib/utils/phone";
 
 const s = (max) => z.string().trim().max(max);
 const storeInfo = z.object({
@@ -54,4 +58,23 @@ export async function saveSetting(key, value) {
   revalidatePath("/", "layout");
   revalidatePath("/admin/settings");
   return { ok: true };
+}
+
+// Проверка SMS-сервиса: отправляет тестовое сообщение на указанный номер (только администратор).
+export async function sendTestSms(input) {
+  await adminOnly();
+  const phone = normalizeTjPhone(String(input?.phone ?? ""));
+  if (!phone) return { ok: false, error: "Введите номер Таджикистана: 9 цифр, например 92 123 45 67" };
+  try {
+    await sendSms({
+      phone,
+      text: "Green Garden: проверка SMS прошла успешно.",
+      txnId: `ggtest${randomUUID().replace(/-/g, "").slice(0, 24)}`,
+      timeoutMs: 15000,
+    });
+    return { ok: true };
+  } catch (e) {
+    console.error("[sms-test]", e?.kind, e?.status, e?.code, e?.message);
+    return { ok: false, error: explainSmsError(e) };
+  }
 }

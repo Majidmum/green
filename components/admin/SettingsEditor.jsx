@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus, Trash2 } from "lucide-react";
-import { saveSetting } from "@/app/admin/settings/actions";
+import { Check, Plus, Trash2, X } from "lucide-react";
+import { saveSetting, sendTestSms } from "@/app/admin/settings/actions";
 
 function Section({ title, hint, children }) {
   return (
@@ -141,6 +141,46 @@ function Loyalty({ initial }) {
   );
 }
 
+function SmsCheck({ status }) {
+  const [phone, setPhone] = useState("");
+  const [msg, setMsg] = useState(null);
+  const [pending, start] = useTransition();
+  const send = () => start(async () => {
+    setMsg(null);
+    const r = await sendTestSms({ phone });
+    setMsg(r.ok ? { ok: true, text: "SMS отправлено. Проверьте телефон." } : { ok: false, text: r.error });
+  });
+  const oauthOn = (status.oauth ?? []).length > 0;
+  const rows = [
+    ["SMS-сервис OsonSMS (логин, токен, имя отправителя)", status.ok, status.problem],
+    ["Секрет SMS-хука Supabase (SEND_SMS_HOOK_SECRET)", status.hookSecret, "Переменная не задана: Supabase не сможет отправлять коды клиентам."],
+    [oauthOn ? `Кнопки входа на сайте: ${status.oauth.join(", ")}` : "Кнопки входа через Google и Facebook на сайте выключены", oauthOn, "Включаются переменной AUTH_OAUTH_PROVIDERS (google, facebook) после настройки в Supabase."],
+  ];
+  return (
+    <Section title="Вход по SMS-коду" hint="Клиенты регистрируются и входят по коду из SMS. Подключение описано в README и в инструкции «Подключение входа по SMS, Google и Facebook».">
+      <ul className="space-y-1.5 text-sm">
+        {rows.map(([label, ok, problem]) => (
+          <li key={label} className="flex items-start gap-2">
+            {ok ? <Check size={16} className="mt-0.5 shrink-0 text-brand" /> : <X size={16} className="mt-0.5 shrink-0 text-rose-600" />}
+            <span>{label}{!ok && <span className="block text-xs text-rose-600">{problem}</span>}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-[14rem] flex-1">
+          <label htmlFor="sms-test" className="mb-1.5 block text-sm font-medium">Тестовое SMS на номер</label>
+          <div className="flex">
+            <span className="flex items-center rounded-l-xl border border-r-0 border-heading/15 bg-page/60 px-3 text-sm font-medium text-body/70" aria-hidden="true">+992</span>
+            <input id="sms-test" className="input !rounded-l-none" type="tel" inputMode="tel" placeholder="92 123 45 67" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </div>
+        </div>
+        <button type="button" className="btn-primary !py-2.5" disabled={pending || !phone.trim() || !status.ok} onClick={send}>{pending ? "Отправляем…" : "Отправить"}</button>
+      </div>
+      {msg && <p className={`text-sm ${msg.ok ? "text-heading" : "text-rose-600"}`} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+    </Section>
+  );
+}
+
 function Legal({ slug, initial, label }) {
   const [v, setV] = useState({ title: initial?.title ?? label, body: initial?.body ?? "" });
   const { msg, pending, save } = useSaver(`page:${slug}`, () => v);
@@ -155,7 +195,7 @@ function Legal({ slug, initial, label }) {
   );
 }
 
-export default function SettingsEditor({ storeInfo, printForm, slots, firstOrder, loyalty, pages }) {
+export default function SettingsEditor({ storeInfo, printForm, slots, firstOrder, loyalty, pages, smsStatus }) {
   return (
     <div className="max-w-3xl space-y-5">
       <StoreInfo initial={storeInfo} />
@@ -163,6 +203,7 @@ export default function SettingsEditor({ storeInfo, printForm, slots, firstOrder
       <Slots initial={slots} />
       <FirstOrder initial={firstOrder} />
       <Loyalty initial={loyalty} />
+      <SmsCheck status={smsStatus ?? { ok: false, problem: "", hookSecret: false, oauth: [] }} />
       <Legal slug="offer" label="Публичная оферта" initial={pages.offer} />
       <Legal slug="privacy-policy" label="Политика конфиденциальности" initial={pages["privacy-policy"]} />
       <Legal slug="terms" label="Условия использования" initial={pages.terms} />

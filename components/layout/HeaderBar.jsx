@@ -120,7 +120,7 @@ export default function HeaderBar({ account }) {
                 <div className="card absolute right-0 top-12 w-64 p-2" role="menu">
                   <div className="border-b border-heading/10 px-3 pb-2 pt-1">
                     <p className="truncate text-sm font-semibold">{account.name}</p>
-                    <p className="truncate text-xs text-body/60">{account.email}</p>
+                    {account.contact && <p className="truncate text-xs text-body/60">{account.contact}</p>}
                   </div>
                   <Link href="/profile" className={menuItem} onClick={() => setUserOpen(false)}><User size={16} /> Профиль</Link>
                   <Link href="/orders" className={menuItem} onClick={() => setUserOpen(false)}><Package size={16} /> Мои заказы</Link>
