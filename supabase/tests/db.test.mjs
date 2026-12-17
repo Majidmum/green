@@ -652,12 +652,29 @@ console.log("\n== B2B-клиенты и отгрузки ==");
   ok("отмена возвращает товар на склад", Math.abs((await stock("kivi")) - (q0 - 2)) < 1e-9);
   ok("повторная отмена запрещена", await fails("select cancel_shipment($1)", [sh.id], "уже отменена"));
   ok("оплата отменённой отгрузки запрещена", await fails("select add_shipment_payment($1, 1)", [sh.id], "отменена"));
+  // --- редактирование ---
+  const sh3 = (await rows("select create_shipment($1,null,null,null,0,$2::jsonb) r", [cl, JSON.stringify([{ product_id: kiwi, quantity: 3 }])]))[0].r;
+  const q3 = await stock("kivi");
+  await db.query("select update_shipment($1,$2,null,'Фургон 02','правка',$3::jsonb)", [sh3.id, cl, JSON.stringify([{ product_id: kiwi, quantity: 4, unit_price: 10 }])]);
+  ok("правка: остаток пересчитан (было 3, стало 4)", Math.abs((await stock("kivi")) - (q3 - 1)) < 1e-9);
+  const upd = (await rows("select total, vehicle, comment from shipments where id=$1", [sh3.id]))[0];
+  ok("правка: сумма, машина и комментарий обновлены", Number(upd.total) === 40 && upd.vehicle === "Фургон 02" && upd.comment === "правка");
+  ok("правка: позиции заменены, а не продублированы", (await rows("select count(*)::int n from shipment_items where shipment_id=$1", [sh3.id]))[0].n === 1);
+  ok("правка: больше остатка запрещена и откатывается", await fails("select update_shipment($1,$2,null,null,null,$3::jsonb)", [sh3.id, cl, JSON.stringify([{ product_id: kiwi, quantity: 999999 }])], "Недостаточный остаток")
+    && Math.abs((await stock("kivi")) - (q3 - 1)) < 1e-9
+    && (await rows("select count(*)::int n from shipment_items where shipment_id=$1", [sh3.id]))[0].n === 1);
+  await db.query("select add_shipment_payment($1, 30)", [sh3.id]);
+  ok("правка: сумма ниже оплаченной запрещена", await fails("select update_shipment($1,$2,null,null,null,$3::jsonb)", [sh3.id, cl, JSON.stringify([{ product_id: kiwi, quantity: 1, unit_price: 10 }])], "меньше уже оплаченной"));
+  ok("правка отменённой запрещена", await fails("select update_shipment($1,$2,null,null,null,$3::jsonb)", [sh.id, cl, JSON.stringify([{ product_id: kiwi, quantity: 1 }])], "Отменённую"));
+  await as(MGR);
+  ok("руководитель не редактирует отгрузки", await fails("select update_shipment($1,$2,null,null,null,$3::jsonb)", [sh3.id, cl, JSON.stringify([{ product_id: kiwi, quantity: 1 }])], "Недостаточно прав"));
+  await as(ADMIN);
   await db.query("update b2b_clients set is_active=false where id=$1", [cl]);
   ok("отключённому клиенту отгрузка запрещена", await fails("select create_shipment($1,null,null,null,0,$2::jsonb)", [cl, JSON.stringify([{ product_id: kiwi, quantity: 1 }])], "отключён"));
   ok("журнал оплат неизменяем", await fails("update shipment_payments set amount=1"));
 
   await as(MGR);
-  ok("руководитель видит отгрузки и клиентов", (await rows("select count(*)::int n from shipments"))[0].n === 2 && (await rows("select count(*)::int n from b2b_clients"))[0].n === 1);
+  ok("руководитель видит отгрузки и клиентов", (await rows("select count(*)::int n from shipments"))[0].n === 3 && (await rows("select count(*)::int n from b2b_clients"))[0].n === 1);
   ok("руководитель не создаёт отгрузки", await fails("select create_shipment($1,null,null,null,0,$2::jsonb)", [cl, JSON.stringify([{ product_id: kiwi, quantity: 1 }])], "Недостаточно прав"));
   ok("руководитель не меняет клиентов", (await db.query("update b2b_clients set name='x'")).affectedRows === 0);
   await as(A);

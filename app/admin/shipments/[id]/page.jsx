@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Printer } from "lucide-react";
+import { Pencil, Printer } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import PageHeader from "@/components/admin/PageHeader";
 import ShipmentActions from "@/components/admin/shipments/ShipmentActions";
@@ -28,6 +28,7 @@ export default async function ShipmentPage({ params }) {
     <>
       <PageHeader title={`Отгрузка ${s.shipment_number}`} description={`от ${day(s.shipment_date)}`}>
         <Link href={`/admin/shipments/${s.id}/print`} target="_blank" className="btn-primary !py-2.5"><Printer size={16} /> Накладная</Link>
+        {s.status === "shipped" && <Link href={`/admin/shipments/${s.id}/edit`} className="btn-outline !py-2.5"><Pencil size={15} /> Редактировать</Link>}
         <Link href="/admin/shipments" className="btn-outline !py-2.5">К списку</Link>
       </PageHeader>
 

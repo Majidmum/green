@@ -3,21 +3,22 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
-import { createShipment } from "@/app/admin/shipments/actions";
+import { createShipment, updateShipment } from "@/app/admin/shipments/actions";
 import { formatMoney, unitLabel } from "@/lib/utils/format";
 
 const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Dushanbe" }).format(new Date());
 const num = (v) => Number(String(v ?? "").replace(",", "."));
 const empty = () => ({ product_id: "", quantity: "", price: "" });
 
-export default function ShipmentForm({ clients, products }) {
+export default function ShipmentForm({ clients, products, initial = null }) {
+  const editing = Boolean(initial);
   const router = useRouter();
-  const [clientId, setClientId] = useState("");
-  const [date, setDate] = useState(today());
-  const [vehicle, setVehicle] = useState("");
-  const [comment, setComment] = useState("");
+  const [clientId, setClientId] = useState(initial?.clientId ?? "");
+  const [date, setDate] = useState(initial?.date ?? today());
+  const [vehicle, setVehicle] = useState(initial?.vehicle ?? "");
+  const [comment, setComment] = useState(initial?.comment ?? "");
   const [paid, setPaid] = useState("");
-  const [rows, setRows] = useState([empty()]);
+  const [rows, setRows] = useState(initial?.rows?.length ? initial.rows : [empty()]);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
 
@@ -48,10 +49,21 @@ export default function ShipmentForm({ clients, products }) {
       if (q > p.stock) return setError(`${p.name}: на складе только ${p.stock} ${unitLabel(p.unit)}`);
       if (r.price !== "" && !(num(r.price) >= 0)) return setError(`Неверная цена: ${p.name}`);
     }
-    const paidN = paid === "" ? 0 : num(paid);
+    const paidN = editing ? 0 : paid === "" ? 0 : num(paid);
     if (!(paidN >= 0)) return setError("Неверная сумма оплаты");
     if (paidN > total + 0.001) return setError("Оплата больше суммы отгрузки");
+    if (editing && total + 0.001 < Number(initial.paidAmount)) return setError("Новая сумма меньше уже оплаченной");
     start(async () => {
+      if (editing) {
+        const r = await updateShipment(initial.id, {
+          clientId, date, vehicle, comment,
+          items: filled.map((x) => ({ product_id: x.product_id, quantity: num(x.quantity), unit_price: x.price === "" ? null : num(x.price) })),
+        });
+        if (!r.ok) return setError(r.error);
+        router.push(`/admin/shipments/${initial.id}`);
+        router.refresh();
+        return;
+      }
       const r = await createShipment({
         clientId, date, vehicle, comment, paid: paidN,
         items: filled.map((x) => ({ product_id: x.product_id, quantity: num(x.quantity), unit_price: x.price === "" ? null : num(x.price) })),
@@ -101,11 +113,15 @@ export default function ShipmentForm({ clients, products }) {
 
       <div className="card grid items-end gap-4 p-5 sm:grid-cols-[1fr_12rem]">
         <p className="text-lg">Итого к оплате: <strong className="font-display text-2xl text-heading">{formatMoney(total)}</strong></p>
-        <div><label htmlFor="s-paid" className="mb-1.5 block text-sm font-medium">Оплачено сразу, сом.</label><input id="s-paid" className="input" inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} placeholder="0" /></div>
+        {editing ? (
+          <p className="text-xs text-body/60">Оплаты вносятся на странице отгрузки. Сумма не может быть меньше уже оплаченной ({formatMoney(initial.paidAmount)}).</p>
+        ) : (
+          <div><label htmlFor="s-paid" className="mb-1.5 block text-sm font-medium">Оплачено сразу, сом.</label><input id="s-paid" className="input" inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} placeholder="0" /></div>
+        )}
       </div>
 
       {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{error}</p>}
-      <button className="btn-primary" disabled={pending}>{pending ? "Создаём…" : "Создать отгрузку"}</button>
+      <button className="btn-primary" disabled={pending}>{pending ? "Сохраняем…" : editing ? "Сохранить изменения" : "Создать отгрузку"}</button>
     </form>
   );
 }
