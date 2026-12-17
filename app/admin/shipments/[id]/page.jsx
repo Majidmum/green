@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil, Printer } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import MigrationNeeded from "@/components/admin/MigrationNeeded";
+import { MIGRATIONS, isMissingSchema } from "@/lib/admin/migrations";
 import PageHeader from "@/components/admin/PageHeader";
 import ShipmentActions from "@/components/admin/shipments/ShipmentActions";
 import { formatDate, formatMoney, formatQty } from "@/lib/utils/format";
@@ -18,6 +20,7 @@ export default async function ShipmentPage({ params }) {
     supabase.from("shipments").select("*,client:b2b_clients(*),shipment_items(*)").eq("id", params.id).maybeSingle(),
     supabase.from("shipment_payments").select("id,amount,method,paid_at").eq("shipment_id", params.id).order("paid_at"),
   ]);
+  if (isMissingSchema(error)) return <MigrationNeeded title="Отгрузка" file={MIGRATIONS.b2b} />;
   if (error) throw new Error(`Supabase: ${error.message}`);
   if (!s) notFound();
   const st = shipmentState(s);

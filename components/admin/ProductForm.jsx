@@ -21,7 +21,7 @@ function F({ id, label, error, hint, children, span }) {
   );
 }
 
-export default function ProductForm({ product, categories, cost }) {
+export default function ProductForm({ product, categories, cost, shownPrice = null }) {
   const router = useRouter();
   const [msg, setMsg] = useState(null);
   const [pending, start] = useTransition();
@@ -88,7 +88,7 @@ export default function ProductForm({ product, categories, cost }) {
       </div>
 
       <div className="card grid gap-4 p-4 sm:p-5 sm:grid-cols-3">
-        <F id="p-price" label="Цена продажи, сом. *" error={errors.price?.message}><input id="p-price" inputMode="decimal" className="input" {...register("price")} /></F>
+        <F id="p-price" label="Цена продажи, сом. *" error={errors.price?.message} hint={product && shownPrice !== null && Math.abs(Number(shownPrice) - Number(product.price)) > 0.004 ? `Сейчас клиенты видят и платят ${Number(shownPrice).toFixed(2)} сом. — на товар действует акция (раздел «Акции»). Новый заказ всегда считается по текущей цене с акцией.` : product ? "Новые заказы считаются по этой цене сразу после сохранения. Старые заказы не меняются." : undefined}><input id="p-price" inputMode="decimal" className="input" {...register("price")} /></F>
         <F id="p-old" label="Старая цена (для скидки)" error={errors.old_price?.message} hint="Покажет зачёркнутую цену"><input id="p-old" inputMode="decimal" className="input" {...register("old_price")} /></F>
         <F id="p-cost" label="Закупочная цена, сом." error={errors.cost?.message} hint="Себестоимость единицы. Приход товара пересчитывает её автоматически (средневзвешенно)"><input id="p-cost" inputMode="decimal" className="input" {...register("cost")} /></F>
         <F id="p-unit" label="Единица *"><select id="p-unit" className="input" {...register("unit")}>{unit.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}</select></F>

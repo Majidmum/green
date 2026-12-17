@@ -47,6 +47,7 @@ export default function ShipmentForm({ clients, products, initial = null }) {
       const q = num(r.quantity);
       if (!(q > 0)) return setError(`Укажите количество: ${p.name}`);
       if (q > p.stock) return setError(`${p.name}: на складе только ${p.stock} ${unitLabel(p.unit)}`);
+      if ((p.unit === "pcs" || p.unit === "pack") && !Number.isInteger(q)) return setError(`${p.name}: количество должно быть целым (${unitLabel(p.unit)})`);
       if (r.price !== "" && !(num(r.price) >= 0)) return setError(`Неверная цена: ${p.name}`);
     }
     const paidN = editing ? 0 : paid === "" ? 0 : num(paid);
@@ -101,13 +102,17 @@ export default function ShipmentForm({ clients, products, initial = null }) {
                   {products.map((x) => <option key={x.id} value={x.id} disabled={used.has(x.id) && x.id !== r.product_id || x.stock <= 0}>{x.name} · остаток {x.stock} {unitLabel(x.unit)}</option>)}
                 </select></div>
               <div><label className="mb-1.5 block text-xs font-medium text-body/60">Кол-во{p ? `, ${unitLabel(p.unit)}` : ""}</label><input className="input" inputMode="decimal" value={r.quantity} onChange={(e) => upd(i, { quantity: e.target.value })} aria-label={`Количество, строка ${i + 1}`} /></div>
-              <div><label className="mb-1.5 block text-xs font-medium text-body/60">Цена, сом.</label><input className="input" inputMode="decimal" value={r.price} placeholder={p ? String(autoPrice(p)) : ""} onChange={(e) => upd(i, { price: e.target.value })} aria-label={`Цена, строка ${i + 1}`} /></div>
+              <div><label className="mb-1.5 block text-xs font-medium text-body/60">Цена, сом.</label><input className="input" inputMode="decimal" value={r.price} placeholder={p ? String(autoPrice(p)) : ""} onChange={(e) => upd(i, { price: e.target.value })} aria-label={`Цена, строка ${i + 1}`} />
+                {editing && p && r.price !== "" && Math.abs(num(r.price) - autoPrice(p)) > 0.004 && <p className="mt-1 text-[11px] text-amber-600">В прайсе сейчас {autoPrice(p)}</p>}</div>
               <div className="pb-2.5 text-right text-sm font-semibold">{r.product_id ? formatMoney(lineTotal(r)) : "—"}</div>
               <button type="button" className="rounded-full p-2.5 text-rose-600 hover:bg-rose-50 disabled:opacity-30" disabled={rows.length === 1} aria-label="Убрать строку" onClick={() => setRows((x) => x.filter((_, j) => j !== i))}><Trash2 size={16} /></button>
             </div>
           );
         })}
-        <button type="button" className="btn-outline !py-2" onClick={() => setRows((r) => [...r, empty()])}><Plus size={15} /> Добавить позицию</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-outline !py-2" onClick={() => setRows((r) => [...r, empty()])}><Plus size={15} /> Добавить позицию</button>
+          {editing && <button type="button" className="btn-outline !py-2" onClick={() => setRows((r) => r.map((x) => ({ ...x, price: "" })))}>Пересчитать по текущему прайсу</button>}
+        </div>
         <p className="text-xs text-body/60">Пустая цена = цена товара со скидкой клиента. Можно ввести свою оптовую цену.</p>
       </div>
 

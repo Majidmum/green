@@ -1,10 +1,5 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { ORDER_STATUSES } from "@/lib/constants";
-import { escapeLike } from "@/lib/utils/catalog-params";
-import { formatDate, formatMoney } from "@/lib/utils/format";
 import PageHeader from "@/components/admin/PageHeader";
-import StatusBadge from "@/components/ui/StatusBadge";
 import SimplePagination from "@/components/ui/SimplePagination";
 import OrdersFilters from "@/components/admin/orders/OrdersFilters";
 import { OrdersTable, parseOrderParams } from "@/components/admin/orders/OrdersTable";

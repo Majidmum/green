@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import MigrationNeeded from "@/components/admin/MigrationNeeded";
+import { MIGRATIONS, isMissingSchema } from "@/lib/admin/migrations";
 import PageHeader from "@/components/admin/PageHeader";
 import ShipmentForm from "@/components/admin/shipments/ShipmentForm";
 
@@ -16,6 +18,7 @@ export default async function EditShipmentPage({ params }) {
     supabase.from("products").select("id,name,unit,price").order("name"),
     supabase.from("stock_overview").select("product_id,quantity"),
   ]);
+  if (isMissingSchema(e0) || isMissingSchema(e1)) return <MigrationNeeded title="Редактирование отгрузки" file={MIGRATIONS.b2b} />;
   const err = e0 || e1 || e2 || e3;
   if (err) throw new Error(`Supabase: ${err.message}`);
   if (!s) notFound();

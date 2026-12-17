@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import MigrationNeeded from "@/components/admin/MigrationNeeded";
+import { MIGRATIONS, isMissingSchema } from "@/lib/admin/migrations";
 import PrintButton from "@/components/admin/PrintButton";
 import PrintSignatures from "@/components/admin/PrintSignatures";
 import { getPrintForm } from "@/lib/print/form";
@@ -17,6 +19,7 @@ export default async function PrintShipment({ params }) {
     supabase.from("shipments").select("*,client:b2b_clients(*),shipment_items(*)").eq("id", params.id).maybeSingle(),
     getPrintForm(supabase),
   ]);
+  if (isMissingSchema(error)) return <MigrationNeeded title="Товарная накладная" file={MIGRATIONS.b2b} />;
   if (error) throw new Error(`Supabase: ${error.message}`);
   if (!s) notFound();
   const items = [...s.shipment_items].sort((a, b) => a.product_name.localeCompare(b.product_name, "ru"));
@@ -25,7 +28,7 @@ export default async function PrintShipment({ params }) {
   const seller = form.legal_name || store.name || "Green Garden";
 
   return (
-    <div className="mx-auto max-w-3xl bg-surface p-8 text-sm text-black print:max-w-none print:p-0">
+    <div className="mx-auto max-w-3xl rounded-lg bg-white p-8 text-sm text-black [&_.btn-outline]:!border-black/30 [&_.btn-outline]:!bg-white [&_.btn-outline]:!text-black print:max-w-none print:rounded-none print:p-0">
       {s.status === "cancelled" && <p className="mb-4 border border-red-600 p-2 text-center font-bold uppercase text-red-600">Отгрузка отменена</p>}
       <div className="mb-6 flex items-start justify-between gap-6">
         <div>

@@ -21,7 +21,7 @@ export default async function PrintOrder({ params }) {
   const store = info?.value ?? {};
 
   return (
-    <div className="mx-auto max-w-3xl bg-surface p-8 text-sm text-black print:p-0">
+    <div className="mx-auto max-w-3xl rounded-lg bg-white p-8 text-sm text-black [&_.btn-outline]:!border-black/30 [&_.btn-outline]:!bg-white [&_.btn-outline]:!text-black print:max-w-none print:rounded-none print:p-0">
       <div className="mb-6 flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-bold">Накладная № {o.order_number}</h1>

@@ -5,6 +5,8 @@ import PageHeader from "@/components/admin/PageHeader";
 import SimplePagination from "@/components/ui/SimplePagination";
 import { formatMoney } from "@/lib/utils/format";
 import { debtOf, shipmentState } from "@/lib/utils/shipments";
+import MigrationNeeded from "@/components/admin/MigrationNeeded";
+import { MIGRATIONS, isMissingSchema } from "@/lib/admin/migrations";
 
 export const metadata = { title: "Отгрузки" };
 const PAGE_SIZE = 25;
@@ -37,6 +39,7 @@ export default async function ShipmentsPage({ searchParams: sp = {} }) {
     supabase.from("b2b_clients").select("id,name").order("name"),
     supabase.from("shipments").select("total,paid_amount,status").eq("status", "shipped").limit(20000),
   ]);
+  if (isMissingSchema(error)) return <MigrationNeeded title="Отгрузки B2B" file={MIGRATIONS.b2b} />;
   if (error && error.code !== "PGRST103") throw new Error(`Supabase: ${error.message}`);
   const list = (rows ?? []).filter((r) => p.state !== "debt" || debtOf(r) > 0);
   const shipped = (all ?? []).reduce((s, r) => s + Number(r.total), 0);

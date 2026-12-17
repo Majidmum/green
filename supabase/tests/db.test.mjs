@@ -6,38 +6,11 @@ import path from "node:path";
 import { buildOrderPayload, mapRpcError, formatAddress } from "../../lib/orders/payload.js";
 import { orderRequestSchema } from "../../lib/validations/checkout.js";
 import { calcTotals } from "../../lib/utils/pricing.js";
+import { bootstrap } from "./bootstrap.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const db = new PGlite({ extensions: { pg_trgm } });
 
-const bootstrap = `
-create role anon nologin;
-create role authenticated nologin;
-create role service_role nologin bypassrls;
-create schema extensions;
-create schema auth;
-create table auth.users (
-  id uuid primary key default gen_random_uuid(),
-  email text, raw_user_meta_data jsonb not null default '{}'::jsonb
-);
-create function auth.uid() returns uuid language sql stable as
-  $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-create schema storage;
-create table storage.buckets (id text primary key, name text, public boolean,
-  file_size_limit bigint, allowed_mime_types text[]);
-create table storage.objects (id uuid primary key default gen_random_uuid(),
-  bucket_id text, name text, owner uuid);
-alter table storage.objects enable row level security;
-create function storage.foldername(name text) returns text[] language sql immutable as
-  $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
-create publication supabase_realtime;
-grant usage on schema public, auth, storage, extensions to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-grant execute on function auth.uid() to anon, authenticated;
-grant all on all tables in schema storage to anon, authenticated, service_role;
-`;
 
 let pass = 0, fail = 0;
 const failures = [];
@@ -685,6 +658,31 @@ console.log("\n== B2B-клиенты и отгрузки ==");
   ok("anon не видит реквизиты печатной формы", (await rows("select count(*)::int n from store_settings where key='print_form'"))[0].n === 0);
   await as(MGR);
   ok("сотрудник видит печатную форму", (await rows("select count(*)::int n from store_settings where key='print_form'"))[0].n === 1);
+  await sys();
+}
+
+// ============================================================================
+console.log("\n== Смена цены → новые заказы идут по новой цене ==");
+{
+  await as(ADMIN);
+  const base0 = Number((await rows("select price from products where id=$1", [strawb]))[0].price);
+  await db.query("update products set price = $2 where id = $1", [strawb, base0 + 10]);
+  await as(A);
+  const eff = Number((await rows("select price from product_catalog where slug='klubnika'"))[0].price);
+  ok("витрина сразу показывает новую цену (с учётом акции)", Math.abs(eff - Math.round((base0 + 10) * 85) / 100) < 0.011, String(eff));
+  const oPrice = (await rows("select create_order($1::jsonb) r", [mk({ idempotency_key: "price-1", items: [{ product_id: strawb, quantity: 2 }] })]))[0].r;
+  const it = (await rows("select unit_price, line_total from order_items where order_id=$1", [oPrice.order_id]))[0];
+  ok("заказ создан по актуальной цене витрины, а не по старой", Number(it.unit_price) === eff && Number(it.line_total) === Math.round(eff * 200) / 100, JSON.stringify(it));
+  // цена из браузера игнорируется
+  const forged = (await rows("select create_order($1::jsonb) r", [mk({ idempotency_key: "price-2", items: [{ product_id: strawb, quantity: 1, unit_price: 1, price: 1 }] })]))[0].r;
+  ok("цена, присланная клиентом, игнорируется", Number((await rows("select unit_price from order_items where order_id=$1", [forged.order_id]))[0].unit_price) === eff);
+  await as(ADMIN);
+  await db.query("update products set price = $2 where id = $1", [strawb, base0 + 20]);
+  await as(A);
+  const eff2 = Number((await rows("select price from product_catalog where slug='klubnika'"))[0].price);
+  const o3 = (await rows("select create_order($1::jsonb) r", [mk({ idempotency_key: "price-3", items: [{ product_id: strawb, quantity: 1 }] })]))[0].r;
+  ok("вторая смена цены тоже сразу действует", eff2 !== eff && Number((await rows("select unit_price from order_items where order_id=$1", [o3.order_id]))[0].unit_price) === eff2);
+  ok("старые заказы сохраняют цену на момент покупки", Number((await rows("select unit_price from order_items where order_id=$1", [oPrice.order_id]))[0].unit_price) === eff);
   await sys();
 }
 

@@ -2,6 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import PageHeader from "@/components/admin/PageHeader";
 import ShipmentForm from "@/components/admin/shipments/ShipmentForm";
 import Link from "next/link";
+import MigrationNeeded from "@/components/admin/MigrationNeeded";
+import { MIGRATIONS, isMissingSchema } from "@/lib/admin/migrations";
 
 export const metadata = { title: "Новая отгрузка" };
 
@@ -12,6 +14,7 @@ export default async function NewShipmentPage() {
     supabase.from("products").select("id,name,unit,price").order("name"),
     supabase.from("stock_overview").select("product_id,quantity"),
   ]);
+  if (isMissingSchema(e1)) return <MigrationNeeded title="Новая отгрузка" file={MIGRATIONS.b2b} />;
   const err = e1 || e2 || e3;
   if (err) throw new Error(`Supabase: ${err.message}`);
   const qty = new Map((stock ?? []).map((s) => [s.product_id, Number(s.quantity)]));

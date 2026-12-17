@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { RESOURCES } from "@/lib/admin/resources";
 import PageHeader from "@/components/admin/PageHeader";
 import ResourceManager from "@/components/admin/ResourceManager";
+import MigrationNeeded from "@/components/admin/MigrationNeeded";
+import { MIGRATIONS, isMissingSchema } from "@/lib/admin/migrations";
 
 export async function generateMetadata({ params }) {
   return { title: RESOURCES[params.resource]?.title ?? "Раздел" };
@@ -30,6 +32,7 @@ export default async function ResourcePage({ params }) {
     needsLookups ? supabase.from("categories").select("id,name").order("name") : { data: [] },
     needsLookups && params.resource === "promotions" ? supabase.from("products").select("id,name").order("name") : { data: [] },
   ]);
+  if (params.resource === "b2b_clients" && isMissingSchema(error)) return <MigrationNeeded title={res.title} file={MIGRATIONS.b2b} />;
   if (error) throw new Error(`Supabase: ${error.message}`);
 
   return (

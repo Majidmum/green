@@ -9,7 +9,7 @@ export default async function AdminNotificationsPage() {
   return (
     <>
       <PageHeader title="Уведомления" description="Новые заказы, низкие остатки, новые отзывы, приходы и инвентаризации." />
-      <NotificationsList userId={user.id} orderBase="/admin/orders" />
+      <NotificationsList userId={user.id} orderBase="/admin/orders" shipmentBase="/admin/shipments" />
     </>
   );
 }
